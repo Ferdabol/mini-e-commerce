@@ -1,0 +1,24 @@
+#root {
+  min-height: 100vh;
+  width: 100%;
+}
+
+/* Flying to cart animation */
+@keyframes flyToCart {
+  0% {
+    transform: scale(1) translate(0, 0);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(0.5);
+    opacity: 0.8;
+  }
+  100% {
+    transform: scale(0.2) translate(calc(100vw - 100%), -90vh);
+    opacity: 0;
+  }
+}
+
+.flying-to-cart {
+  animation: flyToCart 1s cubic-bezier(0.4, 0.0, 0.2, 1) forwards;
+}
