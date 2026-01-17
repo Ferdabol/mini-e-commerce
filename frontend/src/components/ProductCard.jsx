@@ -20,7 +20,7 @@ const ProductCard = ({ product, onAddToCart, onEdit, onDelete, isAdmin }) => {
         <p className="text-gray-600 text-sm mb-3">{product.description}</p>
         <div className="flex justify-between items-center mb-3">
           <span className="text-2xl font-bold text-green-600">
-            ${product.price.toFixed(2)}
+             ₱{product.price.toFixed(2)}
           </span>
           <span className={`text-sm ${isOutOfStock ? 'text-red-500' : 'text-gray-500'}`}>
             Stock: {product.stock}

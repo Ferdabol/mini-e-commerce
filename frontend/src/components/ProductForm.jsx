@@ -11,6 +11,7 @@ const ProductForm = ({ product, onSave, onCancel }) => {
   });
 
   const [errors, setErrors] = useState({});
+  const [loading, setLoading] = useState(false);
 
   useEffect(() => {
     if (product) {
@@ -188,15 +189,17 @@ const ProductForm = ({ product, onSave, onCancel }) => {
             <button
               type="button"
               onClick={onCancel}
-              className="flex-1 bg-gray-200 text-gray-700 py-2 rounded-md font-medium hover:bg-gray-300 transition-colors"
+              disabled={loading}
+              className="flex-1 bg-gray-200 text-gray-700 py-2 rounded-md font-medium hover:bg-gray-300 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
             >
               Cancel
             </button>
             <button
               type="submit"
-              className="flex-1 bg-blue-600 text-white py-2 rounded-md font-medium hover:bg-blue-700 transition-colors"
+              disabled={loading}
+              className="flex-1 bg-blue-600 text-white py-2 rounded-md font-medium hover:bg-blue-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              {product ? 'Update' : 'Add'} Product
+              {loading ? 'Saving...' : (product ? 'Update' : 'Add') + ' Product'}
             </button>
           </div>
         </form>

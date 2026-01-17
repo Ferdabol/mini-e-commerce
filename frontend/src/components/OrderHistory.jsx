@@ -1,6 +1,26 @@
 import React from 'react';
 
 const OrderHistory = ({ orders, onClose }) => {
+  const formatDate = (timestamp) => {
+    if (!timestamp) return 'N/A';
+    
+    // Handle Firestore Timestamp object
+    if (timestamp.toDate) {
+      return timestamp.toDate().toLocaleString();
+    }
+    
+    // Handle ISO string or Date
+    if (typeof timestamp === 'string') {
+      return new Date(timestamp).toLocaleString();
+    }
+    
+    if (timestamp instanceof Date) {
+      return timestamp.toLocaleString();
+    }
+    
+    return 'N/A';
+  };
+
   return (
     <div className="fixed inset-0 bg-white/30 backdrop-blur-md flex items-center justify-center z-50 p-2 sm:p-4">
       <div className="bg-white rounded-lg shadow-xl w-full max-w-4xl max-h-[90vh] overflow-hidden">
@@ -30,7 +50,7 @@ const OrderHistory = ({ orders, onClose }) => {
                         Order #{order.id.toString().slice(-8)}
                       </h3>
                       <p className="text-sm text-gray-500">
-                        {new Date(order.date).toLocaleString()}
+                        {formatDate(order.createdAt)}
                       </p>
                     </div>
                     <div className="text-right">
@@ -38,7 +58,7 @@ const OrderHistory = ({ orders, onClose }) => {
                         {order.status}
                       </span>
                       <p className="text-lg font-bold text-gray-800 mt-1">
-                        ${order.total.toFixed(2)}
+                         ₱{order.total.toFixed(2)}
                       </p>
                     </div>
                   </div>
@@ -48,16 +68,16 @@ const OrderHistory = ({ orders, onClose }) => {
                       Items:
                     </h4>
                     <div className="space-y-2">
-                      {order.items.map((item) => (
+                      {order.items && order.items.map((item, idx) => (
                         <div
-                          key={item.id}
+                          key={item.id || idx}
                           className="flex justify-between text-sm"
                         >
                           <span className="text-gray-600">
                             {item.name} × {item.quantity}
                           </span>
                           <span className="font-medium">
-                            ${(item.price * item.quantity).toFixed(2)}
+                             ₱{(item.price * item.quantity).toFixed(2)}
                           </span>
                         </div>
                       ))}
@@ -69,14 +89,25 @@ const OrderHistory = ({ orders, onClose }) => {
                       Shipping Address:
                     </h4>
                     <p className="text-sm text-gray-600">
-                      {order.shippingInfo.name}
+                      {order.shippingInfo?.name}
                     </p>
                     <p className="text-sm text-gray-600">
-                      {order.shippingInfo.address}, {order.shippingInfo.city},{' '}
-                      {order.shippingInfo.zipCode}
+                      {order.shippingInfo?.address}, {order.shippingInfo?.city},{' '}
+                      {order.shippingInfo?.zipCode}
                     </p>
                     <p className="text-sm text-gray-600">
-                      {order.shippingInfo.email}
+                      {order.shippingInfo?.email}
+                    </p>
+                  </div>
+
+                  <div className="border-t border-gray-200 mt-3 pt-3">
+                    <h4 className="text-sm font-medium text-gray-700 mb-1">
+                      Payment Method:
+                    </h4>
+                    <p className="text-sm text-gray-600">
+                      {order.shippingInfo?.paymentMethod === 'cod' 
+                        ? '💵 Cash on Delivery (COD)' 
+                        : '💳 Credit/Debit Card'}
                     </p>
                   </div>
                 </div>

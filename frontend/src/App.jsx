@@ -1,5 +1,16 @@
-import React, { useState } from 'react';
-import { INITIAL_PRODUCTS, generateId } from './data/mockData';
+import { useEffect, useState } from "react";
+import {
+  collection,
+  getDocs,
+  addDoc,
+  updateDoc,
+  deleteDoc,
+  doc,
+  serverTimestamp,
+  query,
+  onSnapshot,
+} from "firebase/firestore";
+import { db } from "../firebase";
 import ProductCard from './components/ProductCard';
 import Cart from './components/Cart';
 import Checkout from './components/Checkout';
@@ -8,7 +19,7 @@ import OrderHistory from './components/OrderHistory';
 import './App.css';
 
 function App() {
-  const [products, setProducts] = useState(INITIAL_PRODUCTS);
+  const [products, setProducts] = useState([]);
   const [cart, setCart] = useState([]);
   const [orders, setOrders] = useState([]);
   const [showCart, setShowCart] = useState(false);
@@ -21,6 +32,143 @@ function App() {
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [flyingImage, setFlyingImage] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+
+  const productsRef = collection(db, "products");
+  const ordersRef = collection(db, "orders");
+
+  // FETCH PRODUCTS FROM FIRESTORE IN REAL-TIME
+  useEffect(() => {
+    setLoading(true);
+    setError(null);
+    
+    try {
+      const unsubscribe = onSnapshot(productsRef, (snapshot) => {
+        const productsList = snapshot.docs.map((doc) => ({
+          id: doc.id,
+          ...doc.data(),
+        }));
+        setProducts(productsList);
+        setLoading(false);
+      });
+
+      return () => unsubscribe();
+    } catch (err) {
+      console.error("Error fetching products:", err);
+      setError("Failed to load products");
+      setLoading(false);
+    }
+  }, []);
+
+  // FETCH ORDERS FROM FIRESTORE IN REAL-TIME
+  useEffect(() => {
+    try {
+      const unsubscribe = onSnapshot(ordersRef, (snapshot) => {
+        const ordersList = snapshot.docs.map((doc) => ({
+          id: doc.id,
+          ...doc.data(),
+        }));
+        setOrders(ordersList);
+      });
+
+      return () => unsubscribe();
+    } catch (err) {
+      console.error("Error fetching orders:", err);
+    }
+  }, []);
+
+  // SEED INITIAL PRODUCTS IF DATABASE IS EMPTY
+  useEffect(() => {
+    const seedProducts = async () => {
+      try {
+        const snapshot = await getDocs(productsRef);
+        
+        // Only seed if database is empty
+        if (snapshot.empty) {
+          const initialProducts = [
+            {
+              name: "Wireless Headphones",
+              description: "High-quality wireless headphones with noise cancellation",
+              price: 99.99,
+              stock: 15,
+              image: "https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=400&h=400&fit=crop",
+              category: "Electronics"
+            },
+            {
+              name: "Smart Watch",
+              description: "Fitness tracker with heart rate monitor",
+              price: 149.99,
+              stock: 8,
+              image: "https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=400&h=400&fit=crop",
+              category: "Electronics"
+            },
+            {
+              name: "Coffee Maker",
+              description: "Programmable coffee maker with thermal carafe",
+              price: 79.99,
+              stock: 20,
+              image: "https://images.unsplash.com/photo-1517668808822-9ebb02f2a0e6?w=400&h=400&fit=crop",
+              category: "Home & Kitchen"
+            },
+            {
+              name: "Yoga Mat",
+              description: "Non-slip yoga mat with carrying strap",
+              price: 29.99,
+              stock: 30,
+              image: "https://images.unsplash.com/photo-1601925260368-ae2f83cf8b7f?w=400&h=400&fit=crop",
+              category: "Sports"
+            },
+            {
+              name: "Laptop Backpack",
+              description: "Water-resistant backpack with laptop compartment",
+              price: 49.99,
+              stock: 12,
+              image: "https://images.unsplash.com/photo-1553062407-98eeb64c6a62?w=400&h=400&fit=crop",
+              category: "Accessories"
+            },
+            {
+              name: "LED Desk Lamp",
+              description: "Adjustable LED lamp with USB charging port",
+              price: 34.99,
+              stock: 25,
+              image: "https://images.unsplash.com/photo-1507473885765-e6ed057f782c?w=400&h=400&fit=crop",
+              category: "Home & Kitchen"
+            },
+            {
+              name: "Running Shoes",
+              description: "Lightweight running shoes with cushioned sole",
+              price: 89.99,
+              stock: 5,
+              image: "https://images.unsplash.com/photo-1542291026-7eec264c27ff?w=400&h=400&fit=crop",
+              category: "Sports"
+            },
+            {
+              name: "Bluetooth Speaker",
+              description: "Portable waterproof Bluetooth speaker",
+              price: 59.99,
+              stock: 18,
+              image: "https://images.unsplash.com/photo-1608043152269-423dbba4e7e1?w=400&h=400&fit=crop",
+              category: "Electronics"
+            }
+          ];
+
+          for (const product of initialProducts) {
+            await addDoc(productsRef, {
+              ...product,
+              createdAt: serverTimestamp(),
+            });
+          }
+
+          console.log("✓ Database seeded with initial products");
+        }
+      } catch (err) {
+        console.warn("Could not seed products:", err);
+      }
+    };
+
+    seedProducts();
+  }, []);
 
   const categories = ['All', ...new Set(products.map(p => p.category))];
 
@@ -102,44 +250,61 @@ function App() {
     setShowCheckout(true);
   };
 
-  // Place order with stock validation and price calculation
-  const handlePlaceOrder = (shippingInfo) => {
-    // Validate stock availability
-    for (const item of cart) {
-      const product = products.find(p => p.id === item.id);
-      if (product.stock < item.quantity) {
-        showNotification(`Insufficient stock for ${product.name}!`, 'error');
-        return;
+  // Place order - save to Firebase and update product stock
+  const handlePlaceOrder = async (shippingInfo) => {
+    try {
+      // Validate stock availability
+      for (const item of cart) {
+        const product = products.find(p => p.id === item.id);
+        if (!product || product.stock < item.quantity) {
+          showNotification(`Insufficient stock for ${product?.name || 'product'}!`, 'error');
+          return;
+        }
       }
+
+      // Calculate total
+      const total = cart.reduce((sum, item) => sum + item.price * item.quantity, 0);
+
+      // Create order in Firebase
+      const newOrder = {
+        items: cart,
+        total,
+        shippingInfo,
+        status: 'Confirmed',
+        createdAt: serverTimestamp(),
+      };
+
+      await addDoc(ordersRef, newOrder);
+
+      // Update product stock in Firebase
+      let stockUpdatesSuccessful = true;
+      for (const item of cart) {
+        try {
+          const productRef = doc(db, "products", item.id);
+          const product = products.find(p => p.id === item.id);
+          if (product) {
+            await updateDoc(productRef, {
+              stock: Math.max(0, product.stock - item.quantity),
+            });
+          }
+        } catch (updateErr) {
+          console.warn(`Warning: Could not update stock for product ${item.id}`, updateErr);
+          stockUpdatesSuccessful = false;
+          // Continue with other products even if one fails
+        }
+      }
+
+      setCart([]);
+      setShowCheckout(false);
+      showNotification('Order placed successfully! Stock updated.');
+      
+      if (!stockUpdatesSuccessful) {
+        showNotification('Some stock updates failed to sync. Please refresh the page.', 'warning');
+      }
+    } catch (err) {
+      console.error("Error placing order:", err);
+      showNotification('Failed to place order', 'error');
     }
-
-    // Calculate total
-    const total = cart.reduce((sum, item) => sum + item.price * item.quantity, 0);
-
-    // Create order
-    const newOrder = {
-      id: generateId(),
-      items: cart,
-      total,
-      shippingInfo,
-      status: 'Confirmed',
-      date: new Date().toISOString(),
-    };
-
-    // Update product stock
-    const updatedProducts = products.map(product => {
-      const cartItem = cart.find(item => item.id === product.id);
-      if (cartItem) {
-        return { ...product, stock: product.stock - cartItem.quantity };
-      }
-      return product;
-    });
-
-    setProducts(updatedProducts);
-    setOrders([...orders, newOrder]);
-    setCart([]);
-    setShowCheckout(false);
-    showNotification('Order placed successfully!');
   };
 
   // Admin: Add product
@@ -154,41 +319,51 @@ function App() {
     setShowProductForm(true);
   };
 
-  // Admin: Save product (create or update)
-  const handleSaveProduct = (productData) => {
-    if (editingProduct) {
-      // Update existing product
-      setProducts(products.map(p =>
-        p.id === editingProduct.id
-          ? { ...editingProduct, ...productData }
-          : p
-      ));
-      showNotification('Product updated successfully!');
-    } else {
-      // Create new product
-      const newProduct = {
-        ...productData,
-        id: generateId(),
-      };
-      setProducts([...products, newProduct]);
-      showNotification('Product added successfully!');
+  // Admin: Save product (create or update) in Firebase
+  const handleSaveProduct = async (productData) => {
+    try {
+      if (editingProduct) {
+        // Update existing product
+        const productRef = doc(db, "products", editingProduct.id);
+        await updateDoc(productRef, {
+          ...productData,
+          updatedAt: serverTimestamp(),
+        });
+        showNotification('Product updated successfully!');
+      } else {
+        // Create new product
+        await addDoc(productsRef, {
+          ...productData,
+          createdAt: serverTimestamp(),
+        });
+        showNotification('Product added successfully!');
+      }
+      setShowProductForm(false);
+      setEditingProduct(null);
+    } catch (err) {
+      console.error("Error saving product:", err);
+      showNotification('Failed to save product', 'error');
     }
-    setShowProductForm(false);
-    setEditingProduct(null);
   };
 
-  // Admin: Delete product with validation
-  const handleDeleteProduct = (productId) => {
+  // Admin: Delete product from Firebase
+  const handleDeleteProduct = async (productId) => {
     if (window.confirm('Are you sure you want to delete this product?')) {
-      // Check if product is in any cart
-      const inCart = cart.some(item => item.id === productId);
-      if (inCart) {
-        showNotification('Cannot delete product that is in cart!', 'error');
-        return;
+      try {
+        // Check if product is in cart
+        const inCart = cart.some(item => item.id === productId);
+        if (inCart) {
+          showNotification('Cannot delete product that is in cart!', 'error');
+          return;
+        }
+        
+        const productRef = doc(db, "products", productId);
+        await deleteDoc(productRef);
+        showNotification('Product deleted successfully!');
+      } catch (err) {
+        console.error("Error deleting product:", err);
+        showNotification('Failed to delete product', 'error');
       }
-      
-      setProducts(products.filter(p => p.id !== productId));
-      showNotification('Product deleted successfully!');
     }
   };
 
@@ -201,6 +376,27 @@ function App() {
   });
 
   const cartItemCount = cart.reduce((sum, item) => sum + item.quantity, 0);
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-gray-100 flex items-center justify-center">
+        <div className="text-center">
+          <div className="inline-block animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
+          <p className="mt-4 text-gray-600 font-medium">Loading products...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="min-h-screen bg-gray-100 flex items-center justify-center">
+        <div className="text-center">
+          <p className="text-red-600 font-medium text-lg">{error}</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-gray-100">

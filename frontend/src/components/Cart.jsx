@@ -43,7 +43,7 @@ const Cart = ({ cart, isOpen, onUpdateQuantity, onRemoveItem, onCheckout, onClos
                   />
                   <div className="flex-1">
                     <h3 className="font-semibold text-gray-800 text-sm sm:text-base">{item.name}</h3>
-                    <p className="text-green-600 font-medium text-sm sm:text-base">${item.price.toFixed(2)}</p>
+                    <p className="text-green-600 font-medium text-sm sm:text-base"> ₱{item.price.toFixed(2)}</p>
                     <div className="flex items-center gap-2 mt-2">
                       <button
                         onClick={() => onUpdateQuantity(item.id, item.quantity - 1)}

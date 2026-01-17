@@ -8,9 +8,11 @@ const Checkout = ({ cart, total, onPlaceOrder, onCancel }) => {
     city: '',
     zipCode: '',
     cardNumber: '',
+    paymentMethod: 'cod', // 'cod' or 'card'
   });
 
   const [errors, setErrors] = useState({});
+  const [loading, setLoading] = useState(false);
 
   const handleChange = (e) => {
     setFormData({
@@ -34,11 +36,16 @@ const Checkout = ({ cart, total, onPlaceOrder, onCancel }) => {
     if (!formData.address.trim()) newErrors.address = 'Address is required';
     if (!formData.city.trim()) newErrors.city = 'City is required';
     if (!formData.zipCode.trim()) newErrors.zipCode = 'Zip code is required';
-    if (!formData.cardNumber.trim()) {
-      newErrors.cardNumber = 'Card number is required';
-    } else if (!/^\d{16}$/.test(formData.cardNumber.replace(/\s/g, ''))) {
-      newErrors.cardNumber = 'Card number must be 16 digits';
+    
+    // Only validate card if card payment is selected
+    if (formData.paymentMethod === 'card') {
+      if (!formData.cardNumber.trim()) {
+        newErrors.cardNumber = 'Card number is required';
+      } else if (!/^\d{16}$/.test(formData.cardNumber.replace(/\s/g, ''))) {
+        newErrors.cardNumber = 'Card number must be 16 digits';
+      }
     }
+    
     return newErrors;
   };
 
@@ -178,39 +185,80 @@ const Checkout = ({ cart, total, onPlaceOrder, onCancel }) => {
                 </div>
               </div>
 
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Card Number *
+              <div className="border-t border-gray-200 pt-4">
+                <label className="block text-sm font-medium text-gray-700 mb-3">
+                  Payment Method *
                 </label>
-                <input
-                  type="text"
-                  name="cardNumber"
-                  value={formData.cardNumber}
-                  onChange={handleChange}
-                  placeholder="1234 5678 9012 3456"
-                  maxLength="19"
-                  className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 ${
-                    errors.cardNumber ? 'border-red-500' : 'border-gray-300'
-                  }`}
-                />
-                {errors.cardNumber && (
-                  <p className="text-red-500 text-xs mt-1">{errors.cardNumber}</p>
-                )}
+                <div className="space-y-3">
+                  <label className="flex items-center p-3 border border-gray-300 rounded-md cursor-pointer hover:bg-gray-50" style={{borderColor: formData.paymentMethod === 'cod' ? '#3b82f6' : undefined, backgroundColor: formData.paymentMethod === 'cod' ? '#eff6ff' : undefined}}>
+                    <input
+                      type="radio"
+                      name="paymentMethod"
+                      value="cod"
+                      checked={formData.paymentMethod === 'cod'}
+                      onChange={handleChange}
+                      className="w-4 h-4 text-blue-600 cursor-pointer"
+                    />
+                    <span className="ml-3 flex-1">
+                      <span className="block font-medium text-gray-900">Cash on Delivery (COD)</span>
+                      <span className="block text-sm text-gray-600">Pay when your order arrives</span>
+                    </span>
+                  </label>
+
+                  <label className="flex items-center p-3 border border-gray-300 rounded-md cursor-pointer hover:bg-gray-50" style={{borderColor: formData.paymentMethod === 'card' ? '#3b82f6' : undefined, backgroundColor: formData.paymentMethod === 'card' ? '#eff6ff' : undefined}}>
+                    <input
+                      type="radio"
+                      name="paymentMethod"
+                      value="card"
+                      checked={formData.paymentMethod === 'card'}
+                      onChange={handleChange}
+                      className="w-4 h-4 text-blue-600 cursor-pointer"
+                    />
+                    <span className="ml-3 flex-1">
+                      <span className="block font-medium text-gray-900">Credit/Debit Card</span>
+                      <span className="block text-sm text-gray-600">Pay securely with your card</span>
+                    </span>
+                  </label>
+                </div>
               </div>
+
+              {formData.paymentMethod === 'card' && (
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Card Number *
+                  </label>
+                  <input
+                    type="text"
+                    name="cardNumber"
+                    value={formData.cardNumber}
+                    onChange={handleChange}
+                    placeholder="1234 5678 9012 3456"
+                    maxLength="19"
+                    className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 ${
+                      errors.cardNumber ? 'border-red-500' : 'border-gray-300'
+                    }`}
+                  />
+                  {errors.cardNumber && (
+                    <p className="text-red-500 text-xs mt-1">{errors.cardNumber}</p>
+                  )}
+                </div>
+              )}
 
               <div className="flex gap-3 pt-4">
                 <button
                   type="button"
                   onClick={onCancel}
-                  className="flex-1 bg-gray-200 text-gray-700 py-2 rounded-md font-medium hover:bg-gray-300 transition-colors"
+                  disabled={loading}
+                  className="flex-1 bg-gray-200 text-gray-700 py-2 rounded-md font-medium hover:bg-gray-300 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="flex-1 bg-green-600 text-white py-2 rounded-md font-medium hover:bg-green-700 transition-colors"
+                  disabled={loading}
+                  className="flex-1 bg-green-600 text-white py-2 rounded-md font-medium hover:bg-green-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                 >
-                  Place Order
+                  {loading ? 'Processing...' : 'Place Order'}
                 </button>
               </div>
             </form>
